@@ -1,169 +1,209 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
+const mongoose = require('mongoose');
+const User = require('./models/User');
+const Project = require('./models/Project');
+const Course = require('./models/Course');
+
+const envPath = path.join(__dirname, '.env');
+if (fs.existsSync(envPath)) {
+  process.loadEnvFile(envPath);
+}
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
-let users = [
-  {
-    id: 1,
-    firstName: 'Mate',
-    lastName: 'Gaprindashvili',
-    age: 18,
-    city: 'Kutaisi',
-    role: 'Full-Stack Developer',
-    skills: ['JavaScript', 'React', 'Node.js', 'Express', 'Python']
+function handleMongooseError(res, error, fallbackMessage) {
+  if (error.name === 'ValidationError' || error.name === 'CastError') {
+    return res.status(400).json({ message: error.message });
   }
-];
-
-let projects = [
-  {
-    id: 1,
-    title: 'Developer Portfolio',
-    description: 'Personal multi-page portfolio built with React and REST API integration',
-    techStack: ['React', 'Vite', 'CSS'],
-    year: 2026
-  },
-  {
-    id: 2,
-    title: 'POS System',
-    description: 'Offline-capable point of sale web app with shift accounting',
-    techStack: ['JavaScript', 'HTML', 'CSS'],
-    year: 2026
-  },
-  {
-    id: 3,
-    title: 'Crypto & AI News Bot',
-    description: 'Automated Discord bot that aggregates daily tech and market updates',
-    techStack: ['Node.js', 'MongoDB'],
-    year: 2026
-  }
-];
-
-let courses = [
-  { id: 1, name: 'Object-Oriented Programming (C++)', status: 'Completed' },
-  { id: 2, name: 'Data Structures', status: 'Completed' },
-  { id: 3, name: 'Full-Stack Web Development', status: 'In Progress' }
-];
+  return res.status(500).json({ message: fallbackMessage, error: error.message });
+}
 
 // ================= USERS CRUD =================
-app.get('/api/users', (req, res) => {
-  res.status(200).json(users);
+app.get('/api/users', async (req, res) => {
+  try {
+    const users = await User.find();
+    res.status(200).json(users);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to fetch users');
+  }
 });
 
-app.get('/api/users/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const user = users.find((u) => u.id === id);
-  if (!user) return res.status(404).json({ message: 'User not found' });
-  res.status(200).json(user);
+app.get('/api/users/:id', async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    res.status(200).json(user);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to fetch user');
+  }
 });
 
-app.post('/api/users', (req, res) => {
-  const newUser = {
-    id: users.length > 0 ? users[users.length - 1].id + 1 : 1,
-    ...req.body
-  };
-  users.push(newUser);
-  res.status(201).json(newUser);
+app.post('/api/users', async (req, res) => {
+  try {
+    const { firstName, lastName, age, role, email } = req.body || {};
+    const newUser = await User.create({ firstName, lastName, age, role, email });
+    res.status(201).json(newUser);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to create user');
+  }
 });
 
-app.put('/api/users/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const index = users.findIndex((u) => u.id === id);
-  if (index === -1) return res.status(404).json({ message: 'User not found' });
-
-  users[index] = { ...users[index], ...req.body, id };
-  res.status(200).json(users[index]);
+app.put('/api/users/:id', async (req, res) => {
+  try {
+    const updatedUser = await User.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    );
+    if (!updatedUser) return res.status(404).json({ message: 'User not found' });
+    res.status(200).json(updatedUser);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to update user');
+  }
 });
 
-app.delete('/api/users/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const index = users.findIndex((u) => u.id === id);
-  if (index === -1) return res.status(404).json({ message: 'User not found' });
-
-  const deletedUser = users.splice(index, 1)[0];
-  res.status(200).json({ message: 'User deleted', user: deletedUser });
+app.delete('/api/users/:id', async (req, res) => {
+  try {
+    const deletedUser = await User.findByIdAndDelete(req.params.id);
+    if (!deletedUser) return res.status(404).json({ message: 'User not found' });
+    res.status(200).json({ message: 'User deleted', user: deletedUser });
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to delete user');
+  }
 });
 
 // ================= PROJECTS CRUD =================
-app.get('/api/projects', (req, res) => {
-  res.status(200).json(projects);
+app.get('/api/projects', async (req, res) => {
+  try {
+    const projects = await Project.find();
+    res.status(200).json(projects);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to fetch projects');
+  }
 });
 
-app.get('/api/projects/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const project = projects.find((p) => p.id === id);
-  if (!project) return res.status(404).json({ message: 'Project not found' });
-  res.status(200).json(project);
+app.get('/api/projects/:id', async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ message: 'Project not found' });
+    res.status(200).json(project);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to fetch project');
+  }
 });
 
-app.post('/api/projects', (req, res) => {
-  const newProject = {
-    id: projects.length > 0 ? projects[projects.length - 1].id + 1 : 1,
-    ...req.body
-  };
-  projects.push(newProject);
-  res.status(201).json(newProject);
+app.post('/api/projects', async (req, res) => {
+  try {
+    const { title, description, techStack, year } = req.body || {};
+    const newProject = await Project.create({ title, description, techStack, year });
+    res.status(201).json(newProject);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to create project');
+  }
 });
 
-app.put('/api/projects/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const index = projects.findIndex((p) => p.id === id);
-  if (index === -1) return res.status(404).json({ message: 'Project not found' });
-
-  projects[index] = { ...projects[index], ...req.body, id };
-  res.status(200).json(projects[index]);
+app.put('/api/projects/:id', async (req, res) => {
+  try {
+    const updatedProject = await Project.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    );
+    if (!updatedProject) return res.status(404).json({ message: 'Project not found' });
+    res.status(200).json(updatedProject);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to update project');
+  }
 });
 
-app.delete('/api/projects/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const index = projects.findIndex((p) => p.id === id);
-  if (index === -1) return res.status(404).json({ message: 'Project not found' });
-
-  const deletedProject = projects.splice(index, 1)[0];
-  res.status(200).json({ message: 'Project deleted', project: deletedProject });
+app.delete('/api/projects/:id', async (req, res) => {
+  try {
+    const deletedProject = await Project.findByIdAndDelete(req.params.id);
+    if (!deletedProject) return res.status(404).json({ message: 'Project not found' });
+    res.status(200).json({ message: 'Project deleted', project: deletedProject });
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to delete project');
+  }
 });
 
 // ================= COURSES CRUD =================
-app.get('/api/courses', (req, res) => {
-  res.status(200).json(courses);
+app.get('/api/courses', async (req, res) => {
+  try {
+    const courses = await Course.find();
+    res.status(200).json(courses);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to fetch courses');
+  }
 });
 
-app.get('/api/courses/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const course = courses.find((c) => c.id === id);
-  if (!course) return res.status(404).json({ message: 'Course not found' });
-  res.status(200).json(course);
+app.get('/api/courses/:id', async (req, res) => {
+  try {
+    const course = await Course.findById(req.params.id);
+    if (!course) return res.status(404).json({ message: 'Course not found' });
+    res.status(200).json(course);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to fetch course');
+  }
 });
 
-app.post('/api/courses', (req, res) => {
-  const newCourse = {
-    id: courses.length > 0 ? courses[courses.length - 1].id + 1 : 1,
-    ...req.body
-  };
-  courses.push(newCourse);
-  res.status(201).json(newCourse);
+app.post('/api/courses', async (req, res) => {
+  try {
+    const { name, status } = req.body || {};
+    const newCourse = await Course.create({ name, status });
+    res.status(201).json(newCourse);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to create course');
+  }
 });
 
-app.put('/api/courses/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const index = courses.findIndex((c) => c.id === id);
-  if (index === -1) return res.status(404).json({ message: 'Course not found' });
-
-  courses[index] = { ...courses[index], ...req.body, id };
-  res.status(200).json(courses[index]);
+app.put('/api/courses/:id', async (req, res) => {
+  try {
+    const updatedCourse = await Course.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    );
+    if (!updatedCourse) return res.status(404).json({ message: 'Course not found' });
+    res.status(200).json(updatedCourse);
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to update course');
+  }
 });
 
-app.delete('/api/courses/:id', (req, res) => {
-  const id = parseInt(req.params.id);
-  const index = courses.findIndex((c) => c.id === id);
-  if (index === -1) return res.status(404).json({ message: 'Course not found' });
-
-  const deletedCourse = courses.splice(index, 1)[0];
-  res.status(200).json({ message: 'Course deleted', course: deletedCourse });
+app.delete('/api/courses/:id', async (req, res) => {
+  try {
+    const deletedCourse = await Course.findByIdAndDelete(req.params.id);
+    if (!deletedCourse) return res.status(404).json({ message: 'Course not found' });
+    res.status(200).json({ message: 'Course deleted', course: deletedCourse });
+  } catch (error) {
+    handleMongooseError(res, error, 'Failed to delete course');
+  }
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+async function startServer() {
+  const mongoUri = process.env.MONGO_URI?.trim();
+
+  if (!mongoUri) {
+    console.error('MONGO_URI is not set in .env');
+    process.exit(1);
+  }
+
+  try {
+    await mongoose.connect(mongoUri, { dbName: 'Portfolio' });
+    console.log(`Connected to MongoDB (db: ${mongoose.connection.name})`);
+
+    app.listen(PORT, () => {
+      console.log(`Server running on http://localhost:${PORT}`);
+    });
+  } catch (error) {
+    console.error('Failed to connect to MongoDB:', error.message);
+    process.exit(1);
+  }
+}
+
+startServer();
