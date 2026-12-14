@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const mongoose = require('mongoose');
+const cors = require('cors');
 const User = require('./models/User');
 const Project = require('./models/Project');
 const Course = require('./models/Course');
@@ -14,6 +15,7 @@ if (fs.existsSync(envPath)) {
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+app.use(cors());
 app.use(express.json());
 
 function handleMongooseError(res, error, fallbackMessage) {
